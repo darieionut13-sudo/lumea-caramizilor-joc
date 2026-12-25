@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ro"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>Lumea Cărămizilor</title>
+<style>html,body{height:100%;margin:0}body{display:grid;place-items:center;background:#8FD3FF;color:#16202F;font:600 18px/1.45 'Trebuchet MS',system-ui,sans-serif;text-align:center}
+main{background:#fff;border-radius:22px;padding:28px 30px;margin:20px;max-width:400px}h1{margin:0 0 8px;font-size:26px}p{margin:0;color:#5A6679}</style></head>
+<body><main><h1>Lumea Cărămizilor</h1><p id="m" role="status">Se încarcă…</p></main>
+<script>
+(async()=>{
+  const m=document.getElementById('m');
+  let k='',o=''; const h=location.hash.slice(1).split('.');
+  try{ k=localStorage.getItem('caramizi-cheie')||''; o=localStorage.getItem('caramizi-prop')||''; }catch(e){}
+  if(h[0]) k=h[0];
+  if(h[1]) o=h[1];
+  if(!k){ m.textContent='Ai nevoie de linkul de invitație ca să intri. Cere-l celui care are jocul.'; return; }
+  let u; try{ const r=await fetch('joc.bin',{cache:'no-cache'}); if(!r.ok) throw 0; u=new Uint8Array(await r.arrayBuffer()); }
+  catch(e){ m.textContent='Nu am putut încărca jocul. Verifică internetul și reîncarcă pagina.'; return; }
+  const sha=s=>crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));
+  let html;
+  try{
+    const key=await crypto.subtle.importKey('raw',await sha('joc:'+k),'AES-GCM',false,['decrypt']);
+    const z=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(0,12)},key,u.slice(12));
+    html=await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  }catch(e){ m.textContent=window.DecompressionStream?'Linkul de invitație nu e complet sau nu mai e valabil. Cere-l din nou.':'Browserul e prea vechi pentru joc. Actualizează-l și încearcă iar.'; return; }
+  const hx=[...new Uint8Array(await sha('prop:'+o))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  window.__cheie=k; window.__proprietar=!!o&&html.includes('<!--P:'+hx+'-->');
+  try{ localStorage.setItem('caramizi-cheie',k); if(window.__proprietar) localStorage.setItem('caramizi-prop',o); }catch(e){}
+  history.replaceState(null,'',location.pathname+'#'+k);
+  document.open(); document.write(html); document.close();
+})();
+</script></body></html>
